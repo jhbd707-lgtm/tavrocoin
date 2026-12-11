@@ -13,207 +13,151 @@
 body{
  margin:0;background:#090909;color:white;
  font-family:Arial,sans-serif;
+ padding-bottom:90px;
 }
-.app{
- max-width:480px;min-height:100vh;
- margin:auto;padding:22px 18px 105px;
+header{
+ padding:22px 18px;text-align:center;
+ color:#e9bd55;font-size:23px;font-weight:bold;
+ letter-spacing:2px;
+}
+.balance-card{
+ margin:10px 16px;padding:22px;
+ background:linear-gradient(145deg,#29200d,#100e09);
+ border:1px solid #806323;border-radius:20px;
  text-align:center;
 }
-.logo{
- color:#e9b83f;font-size:25px;
- font-weight:900;letter-spacing:4px;
- margin:12px 0 32px;
- text-shadow:0 0 18px #d99b2855;
-}
-.balance{color:#aaa;font-size:13px;letter-spacing:2px}
-.coins{
- color:#f5c34f;font-size:39px;
- font-weight:900;margin:10px 0 22px;
- text-shadow:0 0 20px #d99b2855;
-}
+.small{color:#aaa;font-size:13px}
+.balance{font-size:35px;color:#f4ca62;font-weight:bold;margin:10px}
 .coin{
- width:235px;height:235px;
- margin:10px auto 24px;
+ width:190px;height:190px;margin:25px auto;
+ border-radius:50%;border:5px solid #d5a83f;
+ background:radial-gradient(circle,#f5d778,#9a6b18 70%,#30200a);
+ color:#4b3108;font-size:65px;font-weight:bold;
+ display:flex;align-items:center;justify-content:center;
+ box-shadow:0 0 35px #b58a2c55;
  cursor:pointer;user-select:none;
- filter:drop-shadow(0 0 22px #d9a32c55);
- transition:transform .1s;
- touch-action:manipulation;
+ transition:transform .08s;
 }
-.coin:active{transform:scale(.92) rotate(-3deg)}
-.coin svg{width:100%;height:100%}
-.coin.disabled{opacity:.55;cursor:wait}
-.energy{color:#bbb;font-size:14px;margin-bottom:12px}
-.energy-track{
- height:8px;background:#292929;
- border-radius:20px;overflow:hidden;
- margin:0 auto 25px;max-width:250px;
+.coin:active{transform:scale(.94)}
+.info{
+ margin:12px 16px;padding:17px;
+ background:#17140e;border:1px solid #493919;
+ border-radius:15px;
 }
-.energy-fill{
- height:100%;width:100%;
- background:linear-gradient(90deg,#bd8014,#ffe28a);
+.info strong{color:#f0c45c}
+.progress{
+ height:9px;background:#393126;border-radius:10px;
+ overflow:hidden;margin-top:10px;
+}
+.progress div{
+ height:100%;width:0;background:#e5b84e;
  transition:width .2s;
 }
-.info,.task{
- background:#171717;border:1px solid #3c2c0e;
- border-radius:15px;padding:17px;margin:12px 0;
- color:#ddd;
-}
-.panel{display:none;padding-top:15px}
-.panel.active{display:block}
-h2{color:#e9b83f;letter-spacing:2px}
-.nav{
- position:fixed;bottom:0;left:50%;
- transform:translateX(-50%);
- width:100%;max-width:480px;
- display:flex;justify-content:space-around;
- background:#141414;border-top:1px solid #3c2c0e;
- padding:13px 4px 20px;
- z-index:5;
-}
-.nav button{
- background:none;border:0;color:#888;
- font-size:12px;cursor:pointer;
-}
-.nav button.active{color:#e9b83f}
-.task{text-align:left;min-height:62px}
-.task button{
- float:right;background:#d9a928;color:#171006;
- border:0;border-radius:8px;padding:8px 13px;
+button{
+ border:0;border-radius:11px;padding:13px 17px;
+ background:#d8ad4e;color:#171006;
  font-weight:bold;cursor:pointer;
 }
-.status{
- color:#aaa;font-size:13px;
- min-height:20px;margin:12px 0;
+button:disabled{opacity:.5}
+.panel{
+ display:none;margin:15px 16px;padding:18px;
+ background:#17140e;border:1px solid #493919;
+ border-radius:16px;
 }
-.status.error{color:#ff7777}
-.status.success{color:#e9b83f}
-.coin-pop{
- position:fixed;pointer-events:none;
- color:#ffd45c;font-weight:bold;
- font-size:22px;animation:pop .7s forwards;
- z-index:10;
+.panel.active{display:block}
+.panel h3{color:#eac15d;margin-top:0}
+input{
+ width:100%;padding:13px;border-radius:9px;
+ border:1px solid #705626;background:#090909;
+ color:white;margin:12px 0;
 }
-@keyframes pop{
- 0%{opacity:1;transform:translateY(0) scale(1)}
- 100%{opacity:0;transform:translateY(-75px) scale(1.5)}
+nav{
+ position:fixed;bottom:0;left:0;right:0;
+ display:flex;justify-content:space-around;
+ background:#111;border-top:1px solid #493919;
+ padding:12px 3px;
 }
+nav button{
+ background:transparent;color:#c9a958;
+ padding:8px 10px;font-size:12px;
+}
+nav button.active{color:white}
+.notice{color:#d9b75e;font-size:13px;margin-top:10px}
 </style>
 </head>
 
 <body>
-<main class="app">
-<div class="logo">TAVRO COIN</div>
+<header>👑 TAVRO COIN</header>
 
-<div id="status" class="status">Загрузка...</div>
+<div class="balance-card">
+ <div class="small">ВАШ БАЛАНС</div>
+ <div class="balance" id="balance">0</div>
+ <div class="small">🪙 TAVRO COIN</div>
+</div>
 
-<section id="home" class="panel active">
- <div class="balance">ВАШ БАЛАНС</div>
- <div class="coins" id="balance">0 🪙</div>
-
- <div class="coin disabled" id="coin">
- <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
- <defs>
-  <radialGradient id="gold">
-   <stop offset="0%" stop-color="#fff3b0"/>
-   <stop offset="48%" stop-color="#e9ad27"/>
-   <stop offset="100%" stop-color="#704000"/>
-  </radialGradient>
-  <linearGradient id="edge">
-   <stop stop-color="#fff0a0"/>
-   <stop offset=".5" stop-color="#bd7910"/>
-   <stop offset="1" stop-color="#ffe28a"/>
-  </linearGradient>
- </defs>
- <circle cx="150" cy="150" r="144" fill="#3a2100" stroke="url(#edge)" stroke-width="10"/>
- <circle cx="150" cy="150" r="130" fill="url(#gold)" stroke="#ffe18a" stroke-width="4"/>
- <circle cx="150" cy="150" r="116" fill="#17120a" stroke="#d99b20" stroke-width="5"/>
- <circle cx="150" cy="150" r="105" fill="none" stroke="#b77b16" stroke-width="2" stroke-dasharray="5 5"/>
- <path d="M105 82 L120 43 L150 70 L180 43 L195 82 L185 95 L115 95Z" fill="url(#gold)" stroke="#ffe18a" stroke-width="4"/>
- <path d="M120 43 L150 70 L180 43" fill="none" stroke="#fff0a0" stroke-width="3"/>
- <text x="150" y="202" text-anchor="middle" font-size="145" font-weight="bold" fill="url(#gold)" stroke="#8c5708" stroke-width="2">T</text>
- <path d="M45 140 Q150 75 255 140" fill="none" stroke="#ffd65b" stroke-width="5"/>
- <text x="150" y="244" text-anchor="middle" font-size="22" font-weight="bold" fill="#ffdc76" letter-spacing="2">TAVRO COIN</text>
- <path d="M48 258 H252" stroke="#eab43e" stroke-width="3"/>
- </svg>
+<div id="home" class="panel active">
+ <div style="text-align:center">
+  <div class="small">НАЖИМАЙ НА МОНЕТУ</div>
+  <div class="coin" id="coin">T</div>
+  <div>⚡ Энергия: <strong id="energy">0</strong></div>
  </div>
-
- <div class="energy">⚡ Энергия: <span id="energy">1000</span> / 1000</div>
- <div class="energy-track"><div class="energy-fill" id="energyFill"></div></div>
- <div class="info">Нажимайте на монету и собирайте TAVRO COINS!</div>
-</section>
-
-<section id="tasks" class="panel">
- <h2>ЗАДАНИЯ</h2>
- <div class="task">📢 Подписаться на канал
- <button onclick="comingSoon()">Открыть</button>
+ <div class="info">
+  <strong>ДНЕВНОЙ ЛИМИТ</strong>
+  <p><span id="earned">0</span> / <span id="limit">500</span> монет</p>
+  <div class="progress"><div id="progress"></div></div>
+  <p class="small">Осталось: <strong id="remaining">500</strong> монет</p>
+  <div class="notice">Новый лимит каждый день в 03:00 (Ош)</div>
  </div>
- <div class="task">👥 Пригласить друга
- <button onclick="comingSoon()">Открыть</button>
+ <div id="message" class="notice" style="text-align:center"></div>
+</div>
+
+<div id="tasks" class="panel">
+ <h3>📋 ЗАДАНИЯ</h3>
+ <div class="info">
+  <strong>Ежедневные задания</strong>
+  <p class="small">Скоро появятся новые задания.</p>
  </div>
- <div class="task">🎁 Ежедневная награда
- <button onclick="comingSoon()">Скоро</button>
+ <div class="info">
+  <h3>👥 РЕФЕРАЛЬНАЯ СИСТЕМА</h3>
+  <p>Приглашай друзей и получай <strong>100 монет</strong> за каждого нового приглашённого пользователя.</p>
+  <p>Приглашено друзей: <strong id="referrals">0</strong></p>
+  <div class="small">ТВОЯ РЕФЕРАЛЬНАЯ ССЫЛКА</div>
+  <input id="refLink" readonly placeholder="Загрузка ссылки...">
+  <button id="copyBtn" style="width:100%">📋 СКОПИРОВАТЬ ССЫЛКУ</button>
+  <p class="notice" id="copyMessage"></p>
  </div>
-</section>
+</div>
 
-<section id="auction" class="panel">
- <h2>АУКЦИОН</h2>
- <div class="info">🏆 Скоро здесь появятся интересные предложения!</div>
-</section>
+<div id="auction" class="panel">
+ <h3>👑 АУКЦИОН</h3>
+ <p class="small">Раздел скоро будет доступен.</p>
+</div>
 
-<section id="profile" class="panel">
- <h2>ПРОФИЛЬ</h2>
- <div class="info">Игрок: <span id="username">Гость</span></div>
- <div class="info">Баланс: <span id="profileBalance">0</span> TAVRO</div>
- <div class="info">Всего нажатий: <span id="totalTaps">0</span></div>
-</section>
-</main>
+<div id="profile" class="panel">
+ <h3>👤 ПРОФИЛЬ</h3>
+ <p>Баланс: <strong id="profileBalance">0</strong> 🪙</p>
+ <p>Всего нажатий: <strong id="totalTaps">0</strong></p>
+ <p>Приглашено друзей: <strong id="profileRefs">0</strong></p>
+</div>
 
-<nav class="nav">
- <button class="active" onclick="showPanel('home',this)">🏠<br>Главная</button>
- <button onclick="showPanel('tasks',this)">📋<br>Задания</button>
- <button onclick="showPanel('auction',this)">🏆<br>Аукцион</button>
- <button onclick="showPanel('profile',this)">👤<br>Профиль</button>
+<nav>
+ <button class="active" data-panel="home">🏠 Главная</button>
+ <button data-panel="tasks">📋 Задания</button>
+ <button data-panel="auction">👑 Аукцион</button>
+ <button data-panel="profile">👤 Профиль</button>
 </nav>
 
 <script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
 const API = "https://tavrocoin.onrender.com";
-const tg = window.Telegram?.WebApp;
+let serverData = null;
+let tapQueue = Promise.resolve();
+let tapPending = false;
 
-let balance = 0;
-let energy = 0;
-let totalTaps = 0;
-let ready = false;
-let tapQueue = 0;
-let processing = false;
-let lastEnergyTick = Date.now();
-
-const coin = document.getElementById("coin");
-const statusBox = document.getElementById("status");
-
-function setStatus(message, type=""){
- statusBox.textContent = message;
- statusBox.className = "status " + type;
-}
-
-function update(){
- document.getElementById("balance").textContent =
-  balance.toLocaleString() + " 🪙";
-
- document.getElementById("energy").textContent = energy;
-
- document.getElementById("energyFill").style.width =
-  (energy / 10) + "%";
-
- document.getElementById("profileBalance").textContent =
-  balance.toLocaleString();
-
- document.getElementById("totalTaps").textContent =
-  totalTaps.toLocaleString();
-}
-
-function updateCoinState(){
- coin.classList.toggle("disabled", !ready || energy <= 0);
-}
+const $ = id => document.getElementById(id);
 
 async function apiRequest(path){
  const response = await fetch(API + path,{
@@ -221,146 +165,117 @@ async function apiRequest(path){
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({initData:tg.initData})
  });
-
- if(!response.ok){
-  let message = "Ошибка сервера";
-  try{
-   const error = await response.json();
-   message = error.detail || message;
-  }catch(e){}
-  throw new Error(message);
- }
-
+ if(!response.ok) throw new Error("Server error: "+response.status);
  return await response.json();
 }
 
-function applyServerData(data){
- balance = Number(data.balance) || 0;
- energy = Math.max(0,Math.min(1000,Number(data.energy) || 0));
- totalTaps = Number(data.total_taps) || 0;
+function updateUI(data){
+ serverData = data;
 
- lastEnergyTick = Date.now();
- update();
- updateCoinState();
+ $("balance").textContent = Number(data.balance || 0).toLocaleString();
+ $("profileBalance").textContent = Number(data.balance || 0).toLocaleString();
+ $("energy").textContent = Number(data.energy || 0);
+ $("totalTaps").textContent = Number(data.total_taps || 0);
+
+ const earned = Number(data.daily_earned || 0);
+ const limit = Number(data.daily_limit || 500);
+ const remaining = Number(data.daily_remaining ?? Math.max(0,limit-earned));
+
+ $("earned").textContent = earned;
+ $("limit").textContent = limit;
+ $("remaining").textContent = remaining;
+ $("progress").style.width = Math.min(100,earned/limit*100)+"%";
+
+ $("referrals").textContent = data.referrals_count || 0;
+ $("profileRefs").textContent = data.referrals_count || 0;
+
+ if(data.referral_link){
+  $("refLink").value = data.referral_link;
+ }
 }
 
-async function loadAccount(){
- if(!tg || !tg.initData){
-  setStatus("Откройте приложение через Telegram.", "error");
+async function loadUser(){
+ try{
+  const data = await apiRequest("/api/me");
+  if(data.success === false) throw new Error(data.message || "Ошибка");
+  updateUI(data);
+ }catch(error){
+  $("message").textContent = "Не удалось загрузить данные. Открой приложение через Telegram.";
+  console.error(error);
+ }
+}
+
+function tapCoin(){
+ if(!serverData || tapPending) return;
+
+ const energy = Number(serverData.energy || 0);
+ const remaining = Number(serverData.daily_remaining || 0);
+
+ if(remaining <= 0){
+  $("message").textContent = "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
+  return;
+ }
+ if(energy <= 0){
+  $("message").textContent = "Энергия закончилась. Подожди восстановления.";
   return;
  }
 
- tg.ready();
- tg.expand();
+ tapPending = true;
+ $("message").textContent = "Загрузка...";
 
- const user = tg.initDataUnsafe?.user;
- if(user){
-  document.getElementById("username").textContent =
-   user.username ? "@" + user.username : (user.first_name || "Игрок");
- }
-
- try{
-  const data = await apiRequest("/api/me");
-  applyServerData(data);
-  ready = true;
-  updateCoinState();
-  setStatus("Аккаунт подключён к серверу.", "success");
- }catch(error){
-  setStatus("Не удалось загрузить аккаунт: " + error.message, "error");
- }
-}
-
-function popCoin(){
- const el = document.createElement("div");
- el.className = "coin-pop";
- el.textContent = "+1";
-
- const rect = coin.getBoundingClientRect();
- el.style.left = (rect.left + rect.width/2 - 12) + "px";
- el.style.top = (rect.top + rect.height/2) + "px";
-
- document.body.appendChild(el);
- setTimeout(()=>el.remove(),700);
-}
-
-coin.addEventListener("click",()=>{
- if(!ready || energy <= 0) return;
-
- // Не создаём бесконечную очередь запросов.
- if(tapQueue >= 20) return;
-
- tapQueue++;
- processTapQueue();
-});
-
-async function processTapQueue(){
- if(processing || !ready) return;
-
- processing = true;
-
- while(tapQueue > 0){
-  if(energy <= 0){
-   tapQueue = 0;
-   break;
-  }
-
-  tapQueue--;
-
+ tapQueue = tapQueue.then(async()=>{
   try{
    const data = await apiRequest("/api/tap");
-   applyServerData(data);
 
    if(data.success){
-    popCoin();
+    updateUI(data);
+    $("message").textContent = " +1 COIN";
    }else{
-    tapQueue = 0;
-    setStatus("Энергия закончилась.", "error");
+    if(data.balance !== undefined) updateUI(data);
+
+    if(data.reason === "daily_limit"){
+     $("message").textContent = "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
+    }else if(data.reason === "no_energy"){
+     $("message").textContent = "Энергия закончилась. Подожди восстановления.";
+    }else{
+     $("message").textContent = data.message || "Не удалось выполнить нажатие.";
+    }
    }
   }catch(error){
-   tapQueue = 0;
-   setStatus("Ошибка нажатия: " + error.message, "error");
-   break;
+   $("message").textContent = "Ошибка соединения. Попробуй ещё раз.";
+   console.error(error);
   }
- }
-
- processing = false;
- updateCoinState();
-}
-
-function showPanel(id,button){
- document.querySelectorAll(".panel").forEach(p=>{
-  p.classList.remove("active");
+ }).finally(()=>{
+  tapPending = false;
  });
- document.getElementById(id).classList.add("active");
-
- document.querySelectorAll(".nav button").forEach(b=>{
-  b.classList.remove("active");
- });
- button.classList.add("active");
 }
 
-function comingSoon(){
- alert("Эта функция скоро появится!");
-}
+$("coin").addEventListener("click",tapCoin);
 
-// Энергия визуально восстанавливается на экране.
-// Настоящее значение всегда проверяется сервером.
-setInterval(()=>{
- if(!ready || energy >= 1000) return;
+$("copyBtn").addEventListener("click",async()=>{
+ const link = $("refLink").value;
+ if(!link) return;
 
- const now = Date.now();
- const elapsed = now - lastEnergyTick;
- const recovered = Math.floor(elapsed / 3000);
-
- if(recovered > 0){
-  energy = Math.min(1000,energy + recovered);
-  lastEnergyTick += recovered * 3000;
-  update();
-  updateCoinState();
+ try{
+  await navigator.clipboard.writeText(link);
+  $("copyMessage").textContent = "Ссылка скопирована!";
+ }catch(error){
+  $("refLink").select();
+  $("copyMessage").textContent = "Выдели ссылку и скопируй её вручную.";
  }
-},500);
+});
 
-loadAccount();
+document.querySelectorAll("nav button").forEach(button=>{
+ button.addEventListener("click",()=>{
+  document.querySelectorAll("nav button").forEach(b=>b.classList.remove("active"));
+  button.classList.add("active");
+
+  document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
+  $(button.dataset.panel).classList.add("active");
+ });
+});
+
+loadUser();
 </script>
 </body>
 </html>
