@@ -3,158 +3,465 @@
 <html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#090909">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#08090d">
 <title>TAVRO COIN</title>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;background:#090909;color:white;
- font-family:Arial,sans-serif;
- padding-bottom:90px;
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+
+:root{
+ --gold:#f4c65e;
+ --gold2:#b77a20;
+ --bg:#08090d;
+ --card:#14151c;
+ --muted:#9295a3;
 }
+
+body{
+ margin:0;
+ background:
+ radial-gradient(ellipse at 50% 5%,#49300e44,transparent 38%),
+ radial-gradient(ellipse at 100% 50%,#35204a22,transparent 35%),
+ var(--bg);
+ color:white;
+ font-family:Arial,sans-serif;
+ padding-bottom:105px;
+ min-height:100vh;
+ overflow-x:hidden;
+}
+
 header{
- padding:22px 18px;text-align:center;
- color:#e9bd55;font-size:23px;font-weight:bold;
+ text-align:center;
+ padding:25px 15px 15px;
+ font-size:25px;
+ font-weight:900;
+ letter-spacing:3px;
+ color:var(--gold);
+ text-shadow:0 0 22px #e9ae3c66;
+}
+
+.subtitle{
+ text-align:center;
+ color:var(--muted);
+ font-size:11px;
+ letter-spacing:4px;
+ margin-top:-7px;
+ margin-bottom:22px;
+}
+
+.balance-card{
+ position:relative;
+ overflow:hidden;
+ margin:10px 16px 20px;
+ padding:23px 15px;
+ text-align:center;
+ border:1px solid #d5a43d77;
+ border-radius:25px;
+ background:linear-gradient(135deg,#32250f,#17140e 55%,#29200f);
+ box-shadow:0 12px 35px #0008,inset 0 1px 1px #ffffff20;
+}
+
+.balance-card:before{
+ content:"";
+ position:absolute;
+ width:180px;height:180px;
+ top:-110px;right:-50px;
+ background:#ffd66b;
+ filter:blur(80px);
+ opacity:.25;
+}
+
+.balance-label{
+ color:#b8b8bd;
+ font-size:13px;
+ letter-spacing:3px;
+}
+
+.balance{
+ position:relative;
+ color:var(--gold);
+ font-size:45px;
+ font-weight:900;
+ margin:12px 0;
+ text-shadow:0 0 25px #f5c55b55;
+}
+
+.balance-coin{
+ color:#c7b58c;
+ font-size:13px;
  letter-spacing:2px;
 }
-.balance-card{
- margin:10px 16px;padding:22px;
- background:linear-gradient(145deg,#29200d,#100e09);
- border:1px solid #806323;border-radius:20px;
- text-align:center;
-}
-.small{color:#aaa;font-size:13px}
-.balance{font-size:35px;color:#f4ca62;font-weight:bold;margin:10px}
-.coin{
- width:190px;height:190px;margin:25px auto;
- border-radius:50%;border:5px solid #d5a83f;
- background:radial-gradient(circle,#f5d778,#9a6b18 70%,#30200a);
- color:#4b3108;font-size:65px;font-weight:bold;
- display:flex;align-items:center;justify-content:center;
- box-shadow:0 0 35px #b58a2c55;
- cursor:pointer;user-select:none;
- transition:transform .08s;
-}
-.coin:active{transform:scale(.94)}
-.info{
- margin:12px 16px;padding:17px;
- background:#17140e;border:1px solid #493919;
- border-radius:15px;
-}
-.info strong{color:#f0c45c}
-.progress{
- height:9px;background:#393126;border-radius:10px;
- overflow:hidden;margin-top:10px;
-}
-.progress div{
- height:100%;width:0;background:#e5b84e;
- transition:width .2s;
-}
-button{
- border:0;border-radius:11px;padding:13px 17px;
- background:#d8ad4e;color:#171006;
- font-weight:bold;cursor:pointer;
-}
-button:disabled{opacity:.5}
+
 .panel{
- display:none;margin:15px 16px;padding:18px;
- background:#17140e;border:1px solid #493919;
- border-radius:16px;
+ display:none;
+ margin:15px 16px;
+ padding:20px;
+ border:1px solid #b78b3b55;
+ border-radius:24px;
+ background:linear-gradient(145deg,#191a20,#101116);
+ box-shadow:0 15px 35px #0008,inset 0 1px #ffffff0c;
+ animation:panelIn .35s ease;
 }
+
 .panel.active{display:block}
-.panel h3{color:#eac15d;margin-top:0}
+
+@keyframes panelIn{
+ from{opacity:0;transform:translateY(12px)}
+ to{opacity:1;transform:translateY(0)}
+}
+
+.coin-area{
+ text-align:center;
+ padding:12px 0 20px;
+}
+
+.section-label{
+ color:#aaaeba;
+ font-size:13px;
+ letter-spacing:3px;
+}
+
+.coin-stage{
+ width:245px;
+ height:245px;
+ margin:30px auto;
+ perspective:900px;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+}
+
+.coin{
+ position:relative;
+ width:205px;
+ height:205px;
+ border-radius:50%;
+ display:flex;
+ align-items:center;
+ justify-content:center;
+ cursor:pointer;
+ user-select:none;
+ transform-style:preserve-3d;
+ background:
+ radial-gradient(circle at 35% 25%,#fff0a6 0%,#f7d56f 13%,#c18a2b 48%,#805014 78%,#422707 100%);
+ border:8px solid #e5b64b;
+ box-shadow:
+ 0 0 0 5px #8b601c,
+ 0 0 0 9px #e5b64b44,
+ 0 15px 30px #000b,
+ 0 0 50px #dba83d66,
+ inset 0 4px 8px #fff8,
+ inset 0 -12px 18px #57350688;
+ animation:coinFloat 3s ease-in-out infinite;
+ transition:transform .15s;
+}
+
+.coin:before{
+ content:"";
+ position:absolute;
+ inset:10px;
+ border:2px solid #ffe69a99;
+ border-radius:50%;
+ box-shadow:inset 0 0 15px #fff4;
+}
+
+.coin:after{
+ content:"";
+ position:absolute;
+ top:15px;left:35px;
+ width:65px;height:25px;
+ border-radius:50%;
+ background:#fff8;
+ filter:blur(15px);
+ transform:rotate(-35deg);
+}
+
+.coin span{
+ position:relative;
+ z-index:2;
+ color:#4b2d06;
+ font-size:100px;
+ font-weight:900;
+ text-shadow:0 4px 1px #f8df92,0 8px 8px #492b0b77;
+}
+
+.coin:active{
+ transform:scale(.92) rotateX(12deg);
+}
+
+@keyframes coinFloat{
+ 0%,100%{transform:translateY(0) rotateY(-7deg)}
+ 50%{transform:translateY(-9px) rotateY(7deg)}
+}
+
+.energy{
+ margin:8px 0 22px;
+ font-size:20px;
+ font-weight:bold;
+}
+
+.energy span{
+ color:var(--gold);
+ text-shadow:0 0 12px #ffc94c66;
+}
+
+.info{
+ padding:18px;
+ margin-top:15px;
+ border:1px solid #a67a3155;
+ border-radius:19px;
+ background:linear-gradient(135deg,#201b12,#15151a);
+ box-shadow:inset 0 1px #ffffff0b;
+}
+
+.info-title{
+ color:var(--gold);
+ font-size:16px;
+ font-weight:900;
+ letter-spacing:1px;
+}
+
+.limit-numbers{
+ font-size:20px;
+ margin:18px 0 12px;
+}
+
+.progress{
+ height:11px;
+ background:#37312a;
+ border-radius:20px;
+ overflow:hidden;
+ box-shadow:inset 0 2px 5px #0008;
+}
+
+.progress div{
+ height:100%;
+ width:0;
+ border-radius:20px;
+ background:linear-gradient(90deg,#a66d1d,#f5d16d,#fff0a3);
+ box-shadow:0 0 15px #e9b74b99;
+ transition:width .4s ease;
+}
+
+.small{
+ color:var(--muted);
+ font-size:13px;
+}
+
+.notice{
+ color:var(--gold);
+ font-size:13px;
+ line-height:1.5;
+ margin-top:13px;
+}
+
+.message{
+ text-align:center;
+ min-height:22px;
+ color:var(--gold);
+ margin:12px 0;
+ font-size:13px;
+}
+
+.panel h3{
+ color:var(--gold);
+ font-size:21px;
+}
+
+.panel p{
+ line-height:1.6;
+}
+
+.panel strong{color:var(--gold)}
+
 input{
- width:100%;padding:13px;border-radius:9px;
- border:1px solid #705626;background:#090909;
- color:white;margin:12px 0;
+ width:100%;
+ padding:14px;
+ border:1px solid #a67a3155;
+ border-radius:12px;
+ background:#090a0e;
+ color:white;
+ margin:12px 0;
+ font-size:13px;
 }
+
+button{
+ border:0;
+ cursor:pointer;
+ font-weight:bold;
+}
+
+.action-btn{
+ width:100%;
+ padding:15px;
+ border-radius:14px;
+ background:linear-gradient(135deg,#ffe18a,#c58a29);
+ color:#211605;
+ font-size:14px;
+ box-shadow:0 6px 18px #dca83b33;
+ transition:transform .15s,filter .15s;
+}
+
+.action-btn:active{
+ transform:scale(.97);
+ filter:brightness(1.15);
+}
+
 nav{
- position:fixed;bottom:0;left:0;right:0;
- display:flex;justify-content:space-around;
- background:#111;border-top:1px solid #493919;
- padding:12px 3px;
+ position:fixed;
+ bottom:0;left:0;right:0;
+ z-index:10;
+ display:flex;
+ justify-content:space-around;
+ padding:12px 3px calc(12px + env(safe-area-inset-bottom));
+ background:#111218ee;
+ backdrop-filter:blur(20px);
+ border-top:1px solid #c69b4055;
+ box-shadow:0 -8px 30px #0008;
 }
+
 nav button{
- background:transparent;color:#c9a958;
- padding:8px 10px;font-size:12px;
+ flex:1;
+ background:transparent;
+ color:#9295a3;
+ font-size:11px;
+ padding:5px 2px;
+ transition:.2s;
 }
-nav button.active{color:white}
-.notice{color:#d9b75e;font-size:13px;margin-top:10px}
+
+nav button .nav-icon{
+ display:block;
+ font-size:23px;
+ margin-bottom:5px;
+}
+
+nav button.active{
+ color:var(--gold);
+ text-shadow:0 0 15px #e9b64d66;
+ transform:translateY(-3px);
+}
+
+.float-plus{
+ position:fixed;
+ z-index:20;
+ pointer-events:none;
+ color:#ffe18a;
+ font-size:27px;
+ font-weight:900;
+ text-shadow:0 0 15px #ffc34c;
+ animation:floatPlus .75s ease-out forwards;
+}
+
+@keyframes floatPlus{
+ 0%{opacity:1;transform:translateY(0) scale(.7)}
+ 100%{opacity:0;transform:translateY(-90px) scale(1.4)}
+}
+
+@media(max-width:380px){
+ .coin-stage{width:220px;height:220px}
+ .coin{width:185px;height:185px}
+ .coin span{font-size:85px}
+}
 </style>
 </head>
 
 <body>
+
 <header>👑 TAVRO COIN</header>
+<div class="subtitle">PREMIUM COIN EXPERIENCE</div>
 
 <div class="balance-card">
- <div class="small">ВАШ БАЛАНС</div>
+ <div class="balance-label">ВАШ БАЛАНС</div>
  <div class="balance" id="balance">0</div>
- <div class="small">🪙 TAVRO COIN</div>
+ <div class="balance-coin">🪙 TAVRO COIN</div>
 </div>
 
 <div id="home" class="panel active">
- <div style="text-align:center">
-  <div class="small">НАЖИМАЙ НА МОНЕТУ</div>
-  <div class="coin" id="coin">T</div>
-  <div>⚡ Энергия: <strong id="energy">0</strong></div>
+ <div class="coin-area">
+  <div class="section-label">НАЖИМАЙ НА МОНЕТУ</div>
+
+  <div class="coin-stage">
+   <div class="coin" id="coin"><span>T</span></div>
+  </div>
+
+  <div class="energy">⚡ Энергия: <span id="energy">0</span></div>
  </div>
+
  <div class="info">
-  <strong>ДНЕВНОЙ ЛИМИТ</strong>
-  <p><span id="earned">0</span> / <span id="limit">500</span> монет</p>
+  <div class="info-title">✦ ДНЕВНОЙ ЛИМИТ</div>
+  <div class="limit-numbers">
+   <span id="earned">0</span> /
+   <span id="limit">500</span> монет
+  </div>
   <div class="progress"><div id="progress"></div></div>
   <p class="small">Осталось: <strong id="remaining">500</strong> монет</p>
-  <div class="notice">Новый лимит каждый день в 03:00 (Ош)</div>
+  <div class="notice">⏳ Новый лимит каждый день в 03:00 (Ош)</div>
  </div>
- <div id="message" class="notice" style="text-align:center"></div>
+
+ <div class="message" id="message"></div>
 </div>
 
 <div id="tasks" class="panel">
  <h3>📋 ЗАДАНИЯ</h3>
+
  <div class="info">
-  <strong>Ежедневные задания</strong>
+  <div class="info-title">ЕЖЕДНЕВНЫЕ ЗАДАНИЯ</div>
   <p class="small">Скоро появятся новые задания.</p>
  </div>
+
  <div class="info">
   <h3>👥 РЕФЕРАЛЬНАЯ СИСТЕМА</h3>
   <p>Приглашай друзей и получай <strong>100 монет</strong> за каждого нового приглашённого пользователя.</p>
   <p>Приглашено друзей: <strong id="referrals">0</strong></p>
   <div class="small">ТВОЯ РЕФЕРАЛЬНАЯ ССЫЛКА</div>
   <input id="refLink" readonly placeholder="Загрузка ссылки...">
-  <button id="copyBtn" style="width:100%">📋 СКОПИРОВАТЬ ССЫЛКУ</button>
+  <button class="action-btn" id="copyBtn">📋 СКОПИРОВАТЬ ССЫЛКУ</button>
   <p class="notice" id="copyMessage"></p>
  </div>
 </div>
 
 <div id="auction" class="panel">
  <h3>👑 АУКЦИОН</h3>
- <p class="small">Раздел скоро будет доступен.</p>
+ <div class="info">
+  <p class="small">Раздел скоро будет доступен.</p>
+ </div>
 </div>
 
 <div id="profile" class="panel">
  <h3>👤 ПРОФИЛЬ</h3>
- <p>Баланс: <strong id="profileBalance">0</strong> 🪙</p>
- <p>Всего нажатий: <strong id="totalTaps">0</strong></p>
- <p>Приглашено друзей: <strong id="profileRefs">0</strong></p>
+ <div class="info">
+  <p>Баланс: <strong id="profileBalance">0</strong> 🪙</p>
+  <p>Всего нажатий: <strong id="totalTaps">0</strong></p>
+  <p>Приглашено друзей: <strong id="profileRefs">0</strong></p>
+ </div>
 </div>
 
 <nav>
- <button class="active" data-panel="home">🏠 Главная</button>
- <button data-panel="tasks">📋 Задания</button>
- <button data-panel="auction">👑 Аукцион</button>
- <button data-panel="profile">👤 Профиль</button>
+ <button class="active" data-panel="home">
+  <span class="nav-icon">🏠</span>Главная
+ </button>
+ <button data-panel="tasks">
+  <span class="nav-icon">📋</span>Задания
+ </button>
+ <button data-panel="auction">
+  <span class="nav-icon">👑</span>Аукцион
+ </button>
+ <button data-panel="profile">
+  <span class="nav-icon">👤</span>Профиль
+ </button>
 </nav>
 
 <script>
-const tg = window.Telegram.WebApp;
-tg.ready();
-tg.expand();
+const tg = window.Telegram?.WebApp;
+if(tg){
+ tg.ready();
+ tg.expand();
+}
 
 const API = "https://tavrocoin.onrender.com";
 let serverData = null;
-let tapQueue = Promise.resolve();
 let tapPending = false;
 
 const $ = id => document.getElementById(id);
@@ -163,8 +470,9 @@ async function apiRequest(path){
  const response = await fetch(API + path,{
   method:"POST",
   headers:{"Content-Type":"application/json"},
-  body:JSON.stringify({initData:tg.initData})
+  body:JSON.stringify({initData:tg?.initData || ""})
  });
+
  if(!response.ok) throw new Error("Server error: "+response.status);
  return await response.json();
 }
@@ -200,54 +508,74 @@ async function loadUser(){
   if(data.success === false) throw new Error(data.message || "Ошибка");
   updateUI(data);
  }catch(error){
-  $("message").textContent = "Не удалось загрузить данные. Открой приложение через Telegram.";
+  $("message").textContent =
+   "Не удалось загрузить данные. Открой приложение через Telegram.";
   console.error(error);
  }
 }
 
-function tapCoin(){
+function showPlus(){
+ const coin = $("coin");
+ const rect = coin.getBoundingClientRect();
+ const effect = document.createElement("div");
+
+ effect.className = "float-plus";
+ effect.textContent = "+1";
+ effect.style.left = (rect.left + rect.width/2 - 15) + "px";
+ effect.style.top = (rect.top + rect.height/2) + "px";
+
+ document.body.appendChild(effect);
+ setTimeout(()=>effect.remove(),800);
+}
+
+async function tapCoin(){
  if(!serverData || tapPending) return;
 
  const energy = Number(serverData.energy || 0);
- const remaining = Number(serverData.daily_remaining || 0);
+ const remaining = Number(serverData.daily_remaining ?? 0);
 
  if(remaining <= 0){
-  $("message").textContent = "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
+  $("message").textContent =
+   "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
   return;
  }
+
  if(energy <= 0){
-  $("message").textContent = "Энергия закончилась. Подожди восстановления.";
+  $("message").textContent =
+   "Энергия закончилась. Подожди восстановления.";
   return;
  }
 
  tapPending = true;
  $("message").textContent = "Загрузка...";
 
- tapQueue = tapQueue.then(async()=>{
-  try{
-   const data = await apiRequest("/api/tap");
+ try{
+  const data = await apiRequest("/api/tap");
 
-   if(data.success){
-    updateUI(data);
-    $("message").textContent = " +1 COIN";
+  if(data.success){
+   updateUI(data);
+   $("message").textContent = "+1 COIN";
+   showPlus();
+  }else{
+   if(data.balance !== undefined) updateUI(data);
+
+   if(data.reason === "daily_limit"){
+    $("message").textContent =
+     "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
+   }else if(data.reason === "no_energy"){
+    $("message").textContent =
+     "Энергия закончилась. Подожди восстановления.";
    }else{
-    if(data.balance !== undefined) updateUI(data);
-
-    if(data.reason === "daily_limit"){
-     $("message").textContent = "Дневной лимит исчерпан. Новый лимит обновится в 03:00.";
-    }else if(data.reason === "no_energy"){
-     $("message").textContent = "Энергия закончилась. Подожди восстановления.";
-    }else{
-     $("message").textContent = data.message || "Не удалось выполнить нажатие.";
-    }
+    $("message").textContent =
+     data.message || "Не удалось выполнить нажатие.";
    }
-  }catch(error){
-   $("message").textContent = "Ошибка соединения. Попробуй ещё раз.";
-   console.error(error);
   }
- }).finally(()=>{
+ }catch(error){
+  $("message").textContent = "Ошибка соединения. Попробуй ещё раз.";
+  console.error(error);
+ }finally{
   tapPending = false;
- });
+ }
 }
 
 $("coin").addEventListener("click",tapCoin);
@@ -261,7 +589,8 @@ $("copyBtn").addEventListener("click",async()=>{
   $("copyMessage").textContent = "Ссылка скопирована!";
  }catch(error){
   $("refLink").select();
-  $("copyMessage").textContent = "Выдели ссылку и скопируй её вручную.";
+  $("copyMessage").textContent =
+   "Выдели ссылку и скопируй её вручную.";
  }
 });
 
@@ -272,10 +601,13 @@ document.querySelectorAll("nav button").forEach(button=>{
 
   document.querySelectorAll(".panel").forEach(p=>p.classList.remove("active"));
   $(button.dataset.panel).classList.add("active");
+
+  window.scrollTo({top:0,behavior:"smooth"});
  });
 });
 
 loadUser();
 </script>
+
 </body>
 </html>
