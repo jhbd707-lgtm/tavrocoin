@@ -1,0 +1,199 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TAVRO COIN</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #090909;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+    .app {
+      max-width: 480px;
+      min-height: 100vh;
+      margin: auto;
+      padding: 24px 18px 100px;
+      text-align: center;
+    }
+    .logo {
+      color: #d9a928;
+      font-size: 25px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      margin: 12px 0 28px;
+    }
+    .balance {
+      color: #aaa;
+      font-size: 14px;
+    }
+    .coins {
+      color: #f2c14e;
+      font-size: 38px;
+      font-weight: bold;
+      margin: 8px 0 25px;
+    }
+    .coin {
+      width: 220px;
+      height: 220px;
+      margin: 10px auto 25px;
+      border-radius: 50%;
+      border: 7px solid #b88720;
+      background: radial-gradient(circle at 35% 30%, #ffe18a, #bd861b 55%, #5d3b08);
+      box-shadow: 0 0 35px #b8872055, inset 0 0 20px #fff5;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: #392506;
+      font-size: 65px;
+      font-weight: 900;
+      cursor: pointer;
+      user-select: none;
+      transition: transform .08s;
+    }
+    .coin:active { transform: scale(.94); }
+    .energy {
+      color: #aaa;
+      font-size: 14px;
+      margin-bottom: 24px;
+    }
+    .nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      background: #151515;
+      border-top: 1px solid #33270e;
+      display: flex;
+      justify-content: space-around;
+      padding: 14px 4px 20px;
+    }
+    .nav button {
+      background: none;
+      border: none;
+      color: #aaa;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .nav button.active { color: #e5b63e; }
+    .panel {
+      display: none;
+      padding-top: 25px;
+    }
+    .panel.active { display: block; }
+    .task, .info {
+      background: #171717;
+      border: 1px solid #33270e;
+      border-radius: 14px;
+      padding: 17px;
+      margin: 12px 0;
+      text-align: left;
+    }
+    .task button {
+      float: right;
+      background: #d9a928;
+      color: #171006;
+      border: 0;
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-weight: bold;
+    }
+    h2 { color: #e5b63e; }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <div class="logo">TAVRO COIN</div>
+
+    <section id="home" class="panel active">
+      <div class="balance">ВАШ БАЛАНС</div>
+      <div class="coins" id="balance">0 🪙</div>
+      <div class="coin" id="coin">T</div>
+      <div class="energy">⚡ Энергия: <span id="energy">1000</span> / 1000</div>
+      <div class="info">Нажимайте на монету и собирайте TAVRO COINS!</div>
+    </section>
+
+    <section id="tasks" class="panel">
+      <h2>ЗАДАНИЯ</h2>
+      <div class="task">Подписаться на канал <button onclick="alert('Задание скоро появится!')">Открыть</button></div>
+      <div class="task">Пригласить друга <button onclick="alert('Скоро!')">Открыть</button></div>
+      <div class="task">Ежедневная награда <button onclick="claimDaily()">Получить</button></div>
+    </section>
+
+    <section id="auction" class="panel">
+      <h2>АУКЦИОН</h2>
+      <div class="info">Скоро здесь появятся интересные предложения!</div>
+    </section>
+
+    <section id="profile" class="panel">
+      <h2>ПРОФИЛЬ</h2>
+      <div class="info">Игрок: <span id="username">Гость</span></div>
+      <div class="info">Баланс: <span id="profileBalance">0</span> TAVRO</div>
+    </section>
+  </main>
+
+  <nav class="nav">
+    <button class="active" onclick="showPanel('home',this)">🏠<br>Главная</button>
+    <button onclick="showPanel('tasks',this)">📋<br>Задания</button>
+    <button onclick="showPanel('auction',this)">🏆<br>Аукцион</button>
+    <button onclick="showPanel('profile',this)">👤<br>Профиль</button>
+  </nav>
+
+  <script>
+    const tg = window.Telegram?.WebApp;
+    if (tg) {
+      tg.ready();
+      tg.expand();
+      const user = tg.initDataUnsafe?.user;
+      if (user) {
+        document.getElementById('username').textContent =
+          user.username ? '@' + user.username : user.first_name;
+      }
+    }
+
+    let balance = 0;
+    let energy = 1000;
+    let dailyClaimed = false;
+
+    function update() {
+      document.getElementById('balance').textContent = balance.toLocaleString() + ' 🪙';
+      document.getElementById('energy').textContent = energy;
+      document.getElementById('profileBalance').textContent = balance.toLocaleString();
+    }
+
+    document.getElementById('coin').addEventListener('click', () => {
+      if (energy <= 0) return;
+      balance++;
+      energy--;
+      update();
+    });
+
+    function showPanel(id, button) {
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      document.querySelectorAll('.nav button').forEach(b => b.classList.remove('active'));
+      button.classList.add('active');
+    }
+
+    function claimDaily() {
+      if (dailyClaimed) {
+        alert('Вы уже получили награду сегодня!');
+        return;
+      }
+      balance += 100;
+      dailyClaimed = true;
+      update();
+      alert('Вы получили 100 TAVRO COINS!');
+    }
+
+    update();
+  </script>
+</body>
+</html>
