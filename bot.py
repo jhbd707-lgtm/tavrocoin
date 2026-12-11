@@ -4,6 +4,8 @@ import json
 import hmac
 import hashlib
 import time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 from urllib.parse import parse_qsl
 from contextlib import asynccontextmanager
 
@@ -16,10 +18,20 @@ BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
 
+BOT_USERNAME = "tavrocoin_bot"
 WEB_APP_URL = "https://jhbd707-lgtm.github.io/tavrocoin/"
 WEBHOOK_PATH = "/telegram-webhook"
 
+DAILY_LIMIT = 500
+REFERRAL_BONUS = 100
+BISHKEK = ZoneInfo("Asia/Bishkek")
+
 pool = None
+
+
+def current_cycle():
+    # Kunlik limit har kuni 03:00 da yangilanadi.
+    return (datetime.now(BISHKEK) - timedelta(hours=3)).date()
 
 
 def verify_telegram_data(init_data):
@@ -91,32 +103,53 @@ async def get_user(init_data):
         user.get("first_name", "")
     )
 
+    cycle = current_cycle()
+
+    # Yangi kun boshlangan bo'lsa, kunlik limitni tiklaymiz.
+    await pool.execute(
+        """
+        UPDATE users
+        SET daily_earned = 0,
+            daily_cycle = $1
+        WHERE telegram_id = $2
+          AND daily_cycle IS DISTINCT FROM $1
+        """,
+        cycle,
+        telegram_id
+    )
+
     row = await pool.fetchrow(
         "SELECT * FROM users WHERE telegram_id = $1",
         telegram_id
     )
 
+    # Har 3 soniyada 1 energiya tiklanadi.
     elapsed = int(
         (time.time() - row["energy_updated_at"].timestamp()) / 3
     )
 
-    energy = min(
-        1000,
-        row["energy"] + max(0, elapsed)
-    )
+    if elapsed > 0:
+        energy = min(1000, row["energy"] + elapsed)
 
-    await pool.execute(
-        """
-        UPDATE users
-        SET energy = $1,
-            energy_updated_at = NOW()
-        WHERE telegram_id = $2
-        """,
-        energy,
+        await pool.execute(
+            """
+            UPDATE users
+            SET energy = $1,
+                energy_updated_at =
+                    energy_updated_at + ($2 * INTERVAL '3 seconds')
+            WHERE telegram_id = $3
+            """,
+            energy,
+            elapsed,
+            telegram_id
+        )
+
+    row = await pool.fetchrow(
+        "SELECT * FROM users WHERE telegram_id = $1",
         telegram_id
     )
 
-    return telegram_id, row, energy
+    return telegram_id, row, cycle
 
 
 @asynccontextmanager
@@ -149,14 +182,47 @@ async def lifespan(app: FastAPI):
         )
     """)
 
-    async with httpx.AsyncClient(timeout=15) as client:
-        await client.post(
-            f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
-            json={
-                "url": f"{RENDER_URL}{WEBHOOK_PATH}",
-                "drop_pending_updates": True
-            }
+    # Eski foydalanuvchilar jadvaliga yangi ustunlarni qo'shamiz.
+    await pool.execute("""
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS daily_earned INTEGER NOT NULL DEFAULT 0
+    """)
+
+    await pool.execute("""
+        ALTER TABLE users
+        ADD COLUMN IF NOT EXISTS daily_cycle DATE
+    """)
+
+    await pool.execute("""
+        UPDATE users
+        SET daily_cycle = CURRENT_DATE
+        WHERE daily_cycle IS NULL
+    """)
+
+    await pool.execute("""
+        ALTER TABLE users
+        ALTER COLUMN daily_cycle SET NOT NULL
+    """)
+
+    await pool.execute("""
+        CREATE TABLE IF NOT EXISTS referrals (
+            id BIGSERIAL PRIMARY KEY,
+            inviter_id BIGINT NOT NULL REFERENCES users(telegram_id),
+            invitee_id BIGINT NOT NULL UNIQUE REFERENCES users(telegram_id),
+            created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+    """)
+
+    if RENDER_URL:
+        async with httpx.AsyncClient(timeout=15) as client:
+            response = await client.post(
+                f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
+                json={
+                    "url": f"{RENDER_URL}{WEBHOOK_PATH}",
+                    "drop_pending_updates": True
+                }
+            )
+            response.raise_for_status()
 
     yield
 
@@ -183,6 +249,48 @@ async def home():
     }
 
 
+async def register_referral(new_user_id, inviter_id):
+    if new_user_id == inviter_id:
+        return False
+
+    async with pool.acquire() as connection:
+        async with connection.transaction():
+
+            inviter = await connection.fetchrow(
+                "SELECT telegram_id FROM users WHERE telegram_id = $1",
+                inviter_id
+            )
+
+            if not inviter:
+                return False
+
+            referral = await connection.fetchrow(
+                """
+                INSERT INTO referrals (inviter_id, invitee_id)
+                VALUES ($1, $2)
+                ON CONFLICT (invitee_id) DO NOTHING
+                RETURNING id
+                """,
+                inviter_id,
+                new_user_id
+            )
+
+            if not referral:
+                return False
+
+            await connection.execute(
+                """
+                UPDATE users
+                SET balance = balance + $1
+                WHERE telegram_id = $2
+                """,
+                REFERRAL_BONUS,
+                inviter_id
+            )
+
+            return True
+
+
 @app.post(WEBHOOK_PATH)
 async def telegram_webhook(request: Request):
     update = await request.json()
@@ -190,6 +298,7 @@ async def telegram_webhook(request: Request):
 
     text = message.get("text", "")
     chat_id = message.get("chat", {}).get("id")
+    telegram_user = message.get("from", {})
 
     if not chat_id:
         return {"ok": True}
@@ -197,9 +306,57 @@ async def telegram_webhook(request: Request):
     keyboard = None
 
     if text.startswith("/start"):
+        parts = text.split(maxsplit=1)
+        start_argument = parts[1] if len(parts) > 1 else ""
+
+        new_user_id = telegram_user.get("id")
+        username = telegram_user.get("username")
+        first_name = telegram_user.get("first_name", "")
+
+        if new_user_id:
+            inserted = await pool.fetchrow(
+                """
+                INSERT INTO users (
+                    telegram_id, username, first_name
+                )
+                VALUES ($1, $2, $3)
+                ON CONFLICT (telegram_id) DO NOTHING
+                RETURNING telegram_id
+                """,
+                new_user_id,
+                username,
+                first_name
+            )
+
+            if not inserted:
+                await pool.execute(
+                    """
+                    UPDATE users
+                    SET username = $1,
+                        first_name = $2
+                    WHERE telegram_id = $3
+                    """,
+                    username,
+                    first_name,
+                    new_user_id
+                )
+
+            elif start_argument.startswith("ref_"):
+                try:
+                    inviter_id = int(start_argument[4:])
+
+                    await register_referral(
+                        int(new_user_id),
+                        inviter_id
+                    )
+                except ValueError:
+                    pass
+
         reply = (
             "Добро пожаловать в TAVRO COIN! 🪙\n\n"
-            "Собирайте монеты и выполняйте задания!"
+            "Собирайте монеты и приглашайте друзей!\n\n"
+            "Ежедневный лимит: 500 монет.\n"
+            "Новый лимит каждый день в 03:00."
         )
 
         keyboard = {
@@ -243,8 +400,17 @@ async def telegram_webhook(request: Request):
 async def my_balance(request: Request):
     data = await request.json()
 
-    telegram_id, row, energy = await get_user(
+    telegram_id, row, cycle = await get_user(
         data.get("initData")
+    )
+
+    referrals_count = await pool.fetchval(
+        """
+        SELECT COUNT(*)
+        FROM referrals
+        WHERE inviter_id = $1
+        """,
+        telegram_id
     )
 
     return {
@@ -252,8 +418,17 @@ async def my_balance(request: Request):
         "username": row["username"],
         "first_name": row["first_name"],
         "balance": row["balance"],
-        "energy": energy,
-        "total_taps": row["total_taps"]
+        "energy": row["energy"],
+        "total_taps": row["total_taps"],
+        "daily_earned": row["daily_earned"],
+        "daily_limit": DAILY_LIMIT,
+        "daily_remaining": max(
+            0, DAILY_LIMIT - row["daily_earned"]
+        ),
+        "referrals_count": referrals_count,
+        "referral_link": (
+            f"https://t.me/{BOT_USERNAME}?start=ref_{telegram_id}"
+        )
     }
 
 
@@ -261,16 +436,32 @@ async def my_balance(request: Request):
 async def tap_coin(request: Request):
     data = await request.json()
 
-    telegram_id, row, energy = await get_user(
+    telegram_id, row, cycle = await get_user(
         data.get("initData")
     )
 
-    if energy <= 0:
+    if row["daily_earned"] >= DAILY_LIMIT:
         return {
             "success": False,
+            "reason": "daily_limit",
+            "balance": row["balance"],
+            "energy": row["energy"],
+            "total_taps": row["total_taps"],
+            "daily_earned": row["daily_earned"],
+            "daily_limit": DAILY_LIMIT,
+            "daily_remaining": 0
+        }
+
+    if row["energy"] <= 0:
+        return {
+            "success": False,
+            "reason": "energy",
             "balance": row["balance"],
             "energy": 0,
-            "total_taps": row["total_taps"]
+            "total_taps": row["total_taps"],
+            "daily_earned": row["daily_earned"],
+            "daily_limit": DAILY_LIMIT,
+            "daily_remaining": DAILY_LIMIT - row["daily_earned"]
         }
 
     updated = await pool.fetchrow(
@@ -279,27 +470,54 @@ async def tap_coin(request: Request):
         SET balance = balance + 1,
             energy = energy - 1,
             total_taps = total_taps + 1,
+            daily_earned = daily_earned + 1,
             energy_updated_at = NOW()
         WHERE telegram_id = $1
           AND energy > 0
-        RETURNING balance, energy, total_taps
+          AND daily_cycle = $2
+          AND daily_earned < $3
+        RETURNING balance, energy, total_taps, daily_earned
         """,
-        telegram_id
+        telegram_id,
+        cycle,
+        DAILY_LIMIT
     )
 
     if not updated:
+        latest = await pool.fetchrow(
+            "SELECT * FROM users WHERE telegram_id = $1",
+            telegram_id
+        )
+
+        reason = (
+            "daily_limit"
+            if latest["daily_earned"] >= DAILY_LIMIT
+            else "energy"
+        )
+
         return {
             "success": False,
-            "balance": row["balance"],
-            "energy": 0,
-            "total_taps": row["total_taps"]
+            "reason": reason,
+            "balance": latest["balance"],
+            "energy": latest["energy"],
+            "total_taps": latest["total_taps"],
+            "daily_earned": latest["daily_earned"],
+            "daily_limit": DAILY_LIMIT,
+            "daily_remaining": max(
+                0, DAILY_LIMIT - latest["daily_earned"]
+            )
         }
 
     return {
         "success": True,
         "balance": updated["balance"],
         "energy": updated["energy"],
-        "total_taps": updated["total_taps"]
+        "total_taps": updated["total_taps"],
+        "daily_earned": updated["daily_earned"],
+        "daily_limit": DAILY_LIMIT,
+        "daily_remaining": max(
+            0, DAILY_LIMIT - updated["daily_earned"]
+        )
     }
 
 
