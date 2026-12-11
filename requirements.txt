@@ -2,3 +2,4 @@
 python-telegram-bot[webhooks]==22.5
 fastapi
 uvicorn
+asyncpg
