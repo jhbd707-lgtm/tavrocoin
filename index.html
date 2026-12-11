@@ -37,12 +37,12 @@ body{
  cursor:pointer;user-select:none;
  filter:drop-shadow(0 0 22px #d9a32c55);
  transition:transform .1s;
+ touch-action:manipulation;
 }
 .coin:active{transform:scale(.92) rotate(-3deg)}
 .coin svg{width:100%;height:100%}
-.energy{
- color:#bbb;font-size:14px;margin-bottom:12px;
-}
+.coin.disabled{opacity:.55;cursor:wait}
+.energy{color:#bbb;font-size:14px;margin-bottom:12px}
 .energy-track{
  height:8px;background:#292929;
  border-radius:20px;overflow:hidden;
@@ -68,6 +68,7 @@ h2{color:#e9b83f;letter-spacing:2px}
  display:flex;justify-content:space-around;
  background:#141414;border-top:1px solid #3c2c0e;
  padding:13px 4px 20px;
+ z-index:5;
 }
 .nav button{
  background:none;border:0;color:#888;
@@ -80,16 +81,17 @@ h2{color:#e9b83f;letter-spacing:2px}
  border:0;border-radius:8px;padding:8px 13px;
  font-weight:bold;cursor:pointer;
 }
-.reward{
- background:#d9a928;color:#171006;
- border:0;border-radius:12px;
- padding:13px 22px;font-weight:bold;
- font-size:14px;cursor:pointer;
+.status{
+ color:#aaa;font-size:13px;
+ min-height:20px;margin:12px 0;
 }
+.status.error{color:#ff7777}
+.status.success{color:#e9b83f}
 .coin-pop{
  position:fixed;pointer-events:none;
  color:#ffd45c;font-weight:bold;
  font-size:22px;animation:pop .7s forwards;
+ z-index:10;
 }
 @keyframes pop{
  0%{opacity:1;transform:translateY(0) scale(1)}
@@ -102,11 +104,13 @@ h2{color:#e9b83f;letter-spacing:2px}
 <main class="app">
 <div class="logo">TAVRO COIN</div>
 
+<div id="status" class="status">Загрузка...</div>
+
 <section id="home" class="panel active">
  <div class="balance">ВАШ БАЛАНС</div>
  <div class="coins" id="balance">0 🪙</div>
 
- <div class="coin" id="coin">
+ <div class="coin disabled" id="coin">
  <svg viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
  <defs>
   <radialGradient id="gold">
@@ -141,11 +145,14 @@ h2{color:#e9b83f;letter-spacing:2px}
 <section id="tasks" class="panel">
  <h2>ЗАДАНИЯ</h2>
  <div class="task">📢 Подписаться на канал
- <button onclick="alert('Скоро подключим канал!')">Открыть</button></div>
+ <button onclick="comingSoon()">Открыть</button>
+ </div>
  <div class="task">👥 Пригласить друга
- <button onclick="alert('Реферальная система скоро!')">Открыть</button></div>
+ <button onclick="comingSoon()">Открыть</button>
+ </div>
  <div class="task">🎁 Ежедневная награда
- <button onclick="claimDaily()">Получить</button></div>
+ <button onclick="comingSoon()">Скоро</button>
+ </div>
 </section>
 
 <section id="auction" class="panel">
@@ -169,82 +176,191 @@ h2{color:#e9b83f;letter-spacing:2px}
 </nav>
 
 <script>
-const tg=window.Telegram?.WebApp;
-if(tg){
- tg.ready();tg.expand();
- const user=tg.initDataUnsafe?.user;
+const API = "https://tavrocoin.onrender.com";
+const tg = window.Telegram?.WebApp;
+
+let balance = 0;
+let energy = 0;
+let totalTaps = 0;
+let ready = false;
+let tapQueue = 0;
+let processing = false;
+let lastEnergyTick = Date.now();
+
+const coin = document.getElementById("coin");
+const statusBox = document.getElementById("status");
+
+function setStatus(message, type=""){
+ statusBox.textContent = message;
+ statusBox.className = "status " + type;
+}
+
+function update(){
+ document.getElementById("balance").textContent =
+  balance.toLocaleString() + " 🪙";
+
+ document.getElementById("energy").textContent = energy;
+
+ document.getElementById("energyFill").style.width =
+  (energy / 10) + "%";
+
+ document.getElementById("profileBalance").textContent =
+  balance.toLocaleString();
+
+ document.getElementById("totalTaps").textContent =
+  totalTaps.toLocaleString();
+}
+
+function updateCoinState(){
+ coin.classList.toggle("disabled", !ready || energy <= 0);
+}
+
+async function apiRequest(path){
+ const response = await fetch(API + path,{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({initData:tg.initData})
+ });
+
+ if(!response.ok){
+  let message = "Ошибка сервера";
+  try{
+   const error = await response.json();
+   message = error.detail || message;
+  }catch(e){}
+  throw new Error(message);
+ }
+
+ return await response.json();
+}
+
+function applyServerData(data){
+ balance = Number(data.balance) || 0;
+ energy = Math.max(0,Math.min(1000,Number(data.energy) || 0));
+ totalTaps = Number(data.total_taps) || 0;
+
+ lastEnergyTick = Date.now();
+ update();
+ updateCoinState();
+}
+
+async function loadAccount(){
+ if(!tg || !tg.initData){
+  setStatus("Откройте приложение через Telegram.", "error");
+  return;
+ }
+
+ tg.ready();
+ tg.expand();
+
+ const user = tg.initDataUnsafe?.user;
  if(user){
-  document.getElementById('username').textContent=
-  user.username?'@'+user.username:user.first_name;
+  document.getElementById("username").textContent =
+   user.username ? "@" + user.username : (user.first_name || "Игрок");
+ }
+
+ try{
+  const data = await apiRequest("/api/me");
+  applyServerData(data);
+  ready = true;
+  updateCoinState();
+  setStatus("Аккаунт подключён к серверу.", "success");
+ }catch(error){
+  setStatus("Не удалось загрузить аккаунт: " + error.message, "error");
  }
 }
 
-const KEY='tavro_coin_save_v1';
-let saved={};
-try{saved=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
-let balance=Number(saved.balance)||0;
-let energy=Math.min(1000,Number(saved.energy??1000));
-let totalTaps=Number(saved.totalTaps)||0;
-let dailyDate=saved.dailyDate||'';
-
-function save(){
- localStorage.setItem(KEY,JSON.stringify({
-  balance,energy,totalTaps,dailyDate
- }));
-}
-function update(){
- document.getElementById('balance').textContent=balance.toLocaleString()+' 🪙';
- document.getElementById('energy').textContent=energy;
- document.getElementById('energyFill').style.width=(energy/10)+'%';
- document.getElementById('profileBalance').textContent=balance.toLocaleString();
- document.getElementById('totalTaps').textContent=totalTaps.toLocaleString();
- save();
-}
-
 function popCoin(){
- const el=document.createElement('div');
- el.className='coin-pop';
- el.textContent='+1';
- const rect=document.getElementById('coin').getBoundingClientRect();
- el.style.left=(rect.left+rect.width/2-12)+'px';
- el.style.top=(rect.top+rect.height/2)+'px';
+ const el = document.createElement("div");
+ el.className = "coin-pop";
+ el.textContent = "+1";
+
+ const rect = coin.getBoundingClientRect();
+ el.style.left = (rect.left + rect.width/2 - 12) + "px";
+ el.style.top = (rect.top + rect.height/2) + "px";
+
  document.body.appendChild(el);
  setTimeout(()=>el.remove(),700);
 }
 
-document.getElementById('coin').addEventListener('click',()=>{
- if(energy<=0)return;
- balance++;energy--;totalTaps++;
- popCoin();update();
+coin.addEventListener("click",()=>{
+ if(!ready || energy <= 0) return;
+
+ // Не создаём бесконечную очередь запросов.
+ if(tapQueue >= 20) return;
+
+ tapQueue++;
+ processTapQueue();
 });
 
+async function processTapQueue(){
+ if(processing || !ready) return;
+
+ processing = true;
+
+ while(tapQueue > 0){
+  if(energy <= 0){
+   tapQueue = 0;
+   break;
+  }
+
+  tapQueue--;
+
+  try{
+   const data = await apiRequest("/api/tap");
+   applyServerData(data);
+
+   if(data.success){
+    popCoin();
+   }else{
+    tapQueue = 0;
+    setStatus("Энергия закончилась.", "error");
+   }
+  }catch(error){
+   tapQueue = 0;
+   setStatus("Ошибка нажатия: " + error.message, "error");
+   break;
+  }
+ }
+
+ processing = false;
+ updateCoinState();
+}
+
 function showPanel(id,button){
- document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
- document.getElementById(id).classList.add('active');
- document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
- button.classList.add('active');
+ document.querySelectorAll(".panel").forEach(p=>{
+  p.classList.remove("active");
+ });
+ document.getElementById(id).classList.add("active");
+
+ document.querySelectorAll(".nav button").forEach(b=>{
+  b.classList.remove("active");
+ });
+ button.classList.add("active");
 }
 
-function claimDaily(){
- const today=new Date().toLocaleDateString('en-CA');
- if(dailyDate===today){
-  alert('Вы уже получили награду сегодня!');
-  return;
- }
- balance+=100;
- dailyDate=today;
- update();
- alert('Вы получили 100 TAVRO COINS!');
+function comingSoon(){
+ alert("Эта функция скоро появится!");
 }
 
+// Энергия визуально восстанавливается на экране.
+// Настоящее значение всегда проверяется сервером.
 setInterval(()=>{
- if(energy<1000){
-  energy=Math.min(1000,energy+1);
-  update();
- }
-},3000);
+ if(!ready || energy >= 1000) return;
 
-update();
+ const now = Date.now();
+ const elapsed = now - lastEnergyTick;
+ const recovered = Math.floor(elapsed / 3000);
+
+ if(recovered > 0){
+  energy = Math.min(1000,energy + recovered);
+  lastEnergyTick += recovered * 3000;
+  update();
+  updateCoinState();
+ }
+},500);
+
+loadAccount();
 </script>
 </body>
 </html>
