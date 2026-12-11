@@ -14,6 +14,7 @@ import httpx
 from fastapi import FastAPI, Request, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
@@ -86,13 +87,15 @@ async def get_user(init_data):
         )
 
     telegram_id = int(user["id"])
+    cycle = current_cycle()
 
+    # Yangi foydalanuvchini joriy kunlik sikl bilan qo'shamiz.
     await pool.execute(
         """
         INSERT INTO users (
-            telegram_id, username, first_name
+            telegram_id, username, first_name, daily_cycle
         )
-        VALUES ($1, $2, $3)
+        VALUES ($1, $2, $3, $4)
         ON CONFLICT (telegram_id)
         DO UPDATE SET
             username = EXCLUDED.username,
@@ -100,12 +103,11 @@ async def get_user(init_data):
         """,
         telegram_id,
         user.get("username"),
-        user.get("first_name", "")
+        user.get("first_name", ""),
+        cycle
     )
 
-    cycle = current_cycle()
-
-    # Yangi kun boshlangan bo'lsa, kunlik limitni tiklaymiz.
+    # Yangi kun boshlangan bo'lsa, limitni tiklaymiz.
     await pool.execute(
         """
         UPDATE users
@@ -170,6 +172,7 @@ async def lifespan(app: FastAPI):
 
     pool = await asyncpg.create_pool(database_url)
 
+    # Asosiy foydalanuvchilar jadvali.
     await pool.execute("""
         CREATE TABLE IF NOT EXISTS users (
             telegram_id BIGINT PRIMARY KEY,
@@ -182,7 +185,7 @@ async def lifespan(app: FastAPI):
         )
     """)
 
-    # Eski foydalanuvchilar jadvaliga yangi ustunlarni qo'shamiz.
+    # Kunlik limit ustunlari.
     await pool.execute("""
         ALTER TABLE users
         ADD COLUMN IF NOT EXISTS daily_earned INTEGER NOT NULL DEFAULT 0
@@ -193,10 +196,16 @@ async def lifespan(app: FastAPI):
         ADD COLUMN IF NOT EXISTS daily_cycle DATE
     """)
 
+    # Eski foydalanuvchilarning bo'sh sikl qiymatini to'ldiramiz.
     await pool.execute("""
         UPDATE users
-        SET daily_cycle = CURRENT_DATE
+        SET daily_cycle = $1
         WHERE daily_cycle IS NULL
+    """, current_cycle())
+
+    await pool.execute("""
+        ALTER TABLE users
+        ALTER COLUMN daily_cycle SET DEFAULT CURRENT_DATE
     """)
 
     await pool.execute("""
@@ -204,6 +213,7 @@ async def lifespan(app: FastAPI):
         ALTER COLUMN daily_cycle SET NOT NULL
     """)
 
+    # Referral jadvali.
     await pool.execute("""
         CREATE TABLE IF NOT EXISTS referrals (
             id BIGSERIAL PRIMARY KEY,
@@ -213,6 +223,7 @@ async def lifespan(app: FastAPI):
         )
     """)
 
+    # Telegram webhook.
     if RENDER_URL:
         async with httpx.AsyncClient(timeout=15) as client:
             response = await client.post(
@@ -317,15 +328,16 @@ async def telegram_webhook(request: Request):
             inserted = await pool.fetchrow(
                 """
                 INSERT INTO users (
-                    telegram_id, username, first_name
+                    telegram_id, username, first_name, daily_cycle
                 )
-                VALUES ($1, $2, $3)
+                VALUES ($1, $2, $3, $4)
                 ON CONFLICT (telegram_id) DO NOTHING
                 RETURNING telegram_id
                 """,
                 new_user_id,
                 username,
-                first_name
+                first_name,
+                current_cycle()
             )
 
             if not inserted:
