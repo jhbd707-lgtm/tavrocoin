@@ -15,7 +15,9 @@ from fastapi.middleware.cors import CORSMiddleware
 BOT_TOKEN = os.getenv("BOT_TOKEN")
 DATABASE_URL = os.getenv("DATABASE_URL")
 RENDER_URL = os.getenv("RENDER_EXTERNAL_URL", "").rstrip("/")
+
 WEB_APP_URL = "https://jhbd707-lgtm.github.io/tavrocoin/"
+WEBHOOK_PATH = "/telegram-webhook"
 
 pool = None
 
@@ -37,8 +39,8 @@ def verify_telegram_data(init_data):
         )
 
         secret = hmac.new(
-            BOT_TOKEN.encode(),
             b"WebAppData",
+            BOT_TOKEN.encode(),
             hashlib.sha256
         ).digest()
 
@@ -52,6 +54,7 @@ def verify_telegram_data(init_data):
             return None
 
         auth_date = int(values.get("auth_date", "0"))
+
         if time.time() - auth_date > 86400:
             return None
 
@@ -65,17 +68,23 @@ async def get_user(init_data):
     user = verify_telegram_data(init_data)
 
     if not user:
-        raise HTTPException(401, "Telegram authentication failed")
+        raise HTTPException(
+            status_code=401,
+            detail="Telegram authentication failed"
+        )
 
     telegram_id = int(user["id"])
 
     await pool.execute(
         """
-        INSERT INTO users (telegram_id, username, first_name)
+        INSERT INTO users (
+            telegram_id, username, first_name
+        )
         VALUES ($1, $2, $3)
         ON CONFLICT (telegram_id)
-        DO UPDATE SET username = EXCLUDED.username,
-                      first_name = EXCLUDED.first_name
+        DO UPDATE SET
+            username = EXCLUDED.username,
+            first_name = EXCLUDED.first_name
         """,
         telegram_id,
         user.get("username"),
@@ -91,12 +100,16 @@ async def get_user(init_data):
         (time.time() - row["energy_updated_at"].timestamp()) / 3
     )
 
-    energy = min(1000, row["energy"] + max(0, elapsed))
+    energy = min(
+        1000,
+        row["energy"] + max(0, elapsed)
+    )
 
     await pool.execute(
         """
         UPDATE users
-        SET energy = $1, energy_updated_at = NOW()
+        SET energy = $1,
+            energy_updated_at = NOW()
         WHERE telegram_id = $2
         """,
         energy,
@@ -110,11 +123,16 @@ async def get_user(init_data):
 async def lifespan(app: FastAPI):
     global pool
 
-    if not BOT_TOKEN or not DATABASE_URL:
-        raise RuntimeError("BOT_TOKEN yoki DATABASE_URL topilmadi")
+    if not BOT_TOKEN:
+        raise RuntimeError("BOT_TOKEN topilmadi")
+
+    if not DATABASE_URL:
+        raise RuntimeError("DATABASE_URL topilmadi")
 
     database_url = DATABASE_URL.replace(
-        "postgres://", "postgresql://", 1
+        "postgres://",
+        "postgresql://",
+        1
     )
 
     pool = await asyncpg.create_pool(database_url)
@@ -124,22 +142,21 @@ async def lifespan(app: FastAPI):
             telegram_id BIGINT PRIMARY KEY,
             username TEXT,
             first_name TEXT,
-            balance BIGINT DEFAULT 0,
-            energy INTEGER DEFAULT 1000,
-            total_taps BIGINT DEFAULT 0,
-            energy_updated_at TIMESTAMPTZ DEFAULT NOW()
+            balance BIGINT NOT NULL DEFAULT 0,
+            energy INTEGER NOT NULL DEFAULT 1000,
+            total_taps BIGINT NOT NULL DEFAULT 0,
+            energy_updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
     """)
 
-    if RENDER_URL:
-        async with httpx.AsyncClient() as client:
-            await client.post(
-                f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
-                json={
-                    "url": f"{RENDER_URL}/telegram-webhook",
-                    "drop_pending_updates": True
-                }
-            )
+    async with httpx.AsyncClient(timeout=15) as client:
+        await client.post(
+            f"https://api.telegram.org/bot{BOT_TOKEN}/setWebhook",
+            json={
+                "url": f"{RENDER_URL}{WEBHOOK_PATH}",
+                "drop_pending_updates": True
+            }
+        )
 
     yield
 
@@ -150,28 +167,41 @@ app = FastAPI(lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[WEB_APP_URL.rstrip("/")],
-    allow_methods=["GET", "POST"],
+    allow_origins=[
+        "https://jhbd707-lgtm.github.io"
+    ],
+    allow_methods=["GET", "POST", "OPTIONS"],
     allow_headers=["Content-Type"]
 )
 
 
 @app.get("/")
 async def home():
-    return {"status": "TAVRO COIN is running"}
+    return {
+        "status": "TAVRO COIN is running",
+        "database": "connected"
+    }
 
 
-@app.post("/telegram-webhook")
+@app.post(WEBHOOK_PATH)
 async def telegram_webhook(request: Request):
     update = await request.json()
     message = update.get("message", {})
+
     text = message.get("text", "")
     chat_id = message.get("chat", {}).get("id")
 
     if not chat_id:
         return {"ok": True}
 
+    keyboard = None
+
     if text.startswith("/start"):
+        reply = (
+            "Добро пожаловать в TAVRO COIN! 🪙\n\n"
+            "Собирайте монеты и выполняйте задания!"
+        )
+
         keyboard = {
             "inline_keyboard": [[
                 {
@@ -180,27 +210,31 @@ async def telegram_webhook(request: Request):
                 }
             ]]
         }
-        reply = (
-            "Добро пожаловать в TAVRO COIN! 🪙\n\n"
-            "Собирайте монеты и выполняйте задания!"
-        )
-    elif text.startswith("/help"):
-        keyboard = None
-        reply = "TAVRO COIN 🪙\nНажмите /start, чтобы открыть приложение."
-    else:
-        keyboard = None
-        reply = "Напишите /start, чтобы открыть TAVRO COIN."
 
-    payload = {"chat_id": chat_id, "text": reply}
+    elif text.startswith("/help"):
+        reply = (
+            "TAVRO COIN 🪙\n\n"
+            "/start — Открыть приложение\n"
+            "/help — Помощь"
+        )
+
+    else:
+        reply = "Напишите /start, чтобы открыть приложение."
+
+    payload = {
+        "chat_id": chat_id,
+        "text": reply
+    }
 
     if keyboard:
         payload["reply_markup"] = keyboard
 
-    async with httpx.AsyncClient() as client:
-        await client.post(
+    async with httpx.AsyncClient(timeout=15) as client:
+        response = await client.post(
             f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage",
             json=payload
         )
+        response.raise_for_status()
 
     return {"ok": True}
 
@@ -208,7 +242,10 @@ async def telegram_webhook(request: Request):
 @app.post("/api/me")
 async def my_balance(request: Request):
     data = await request.json()
-    telegram_id, row, energy = await get_user(data.get("initData"))
+
+    telegram_id, row, energy = await get_user(
+        data.get("initData")
+    )
 
     return {
         "telegram_id": telegram_id,
@@ -223,7 +260,10 @@ async def my_balance(request: Request):
 @app.post("/api/tap")
 async def tap_coin(request: Request):
     data = await request.json()
-    telegram_id, row, energy = await get_user(data.get("initData"))
+
+    telegram_id, row, energy = await get_user(
+        data.get("initData")
+    )
 
     if energy <= 0:
         return {
@@ -241,10 +281,19 @@ async def tap_coin(request: Request):
             total_taps = total_taps + 1,
             energy_updated_at = NOW()
         WHERE telegram_id = $1
+          AND energy > 0
         RETURNING balance, energy, total_taps
         """,
         telegram_id
     )
+
+    if not updated:
+        return {
+            "success": False,
+            "balance": row["balance"],
+            "energy": 0,
+            "total_taps": row["total_taps"]
+        }
 
     return {
         "success": True,
@@ -256,6 +305,7 @@ async def tap_coin(request: Request):
 
 if __name__ == "__main__":
     import uvicorn
+
     uvicorn.run(
         app,
         host="0.0.0.0",
